@@ -3655,6 +3655,7 @@ fun preLaunchApp(
                 setLoadingProgress(if (progress < 0) -1f else progress)
             },
         ).await()
+        app.gamenative.companion.CompanionEvents.cloudSync(gameId, "launch", postSyncInfo.syncResult.name)
 
         setLoadingDialogVisible(false)
 

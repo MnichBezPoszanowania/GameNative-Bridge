@@ -130,10 +130,12 @@ object ExitCloudSync {
                 SteamService.closeApp(context, gameId, isOffline = false, chromiumProfileSync = isHtml5) { prefix ->
                     PathType.from(prefix).toAbsPath(container, gameId, SteamService.userSteamId!!.accountID)
                 }.await()
+                app.gamenative.companion.CompanionEvents.cloudSync(gameId, "exit", "Done")
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
                 Timber.tag("Steam").e(t, "[Cloud Saves] Exception during close app sync for $gameId")
+                app.gamenative.companion.CompanionEvents.cloudSync(gameId, "exit", "Failed")
             }
             pushEaCloudSaves(context, appId, gameId)
             pushRockstarCloudSaves(context, appId, gameId)

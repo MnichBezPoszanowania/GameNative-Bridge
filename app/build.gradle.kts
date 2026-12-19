@@ -185,6 +185,12 @@ android {
             isShrinkResources = true
             signingConfig = signingConfigs.getByName("pluvia")
         }
+        // Side-by-side build for testing companion events next to the store install.
+        create("bridge") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".bridge"
+            matchingFallbacks += listOf("debug")
+        }
         create("release-gold") {
             isMinifyEnabled = true
             isShrinkResources = true

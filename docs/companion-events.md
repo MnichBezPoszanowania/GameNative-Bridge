@@ -1,0 +1,132 @@
+# Companion events
+
+GameNative can tell other apps on the same device what the running game is doing, so a
+second-screen helper (tracker, notebook, map) can follow along live. Everything comes from
+data GameNative already handles; nothing inspects the game itself:
+
+| Event | Source inside GameNative |
+|---|---|
+| `game_started` / `game_stopped` | launch / exit of the X server session |
+| `achievement_unlocked` | Goldberg `achievements.json` watcher, or the headless Steam host's unlock feed |
+| `stat_changed` | Goldberg `GSE Saves/<appId>/stats/<name>` files (what the game stored via `SetStat`/`StoreStats`), typed from `steam_settings/stats.json` |
+| `save_changed` | the game's Steam Cloud save paths (UFS patterns), polled every 2 s |
+| `cloud_sync` | result of the launch download and the exit upload |
+| `perf` | FPS, CPU/GPU/battery temperature, battery %, every 10 s |
+
+Rich Presence is not available: under Goldberg it is dropped, and the headless Steam host only
+exposes the `connect` key.
+
+## Receiving: broadcast
+
+Declare a receiver for the action in your manifest. GameNative looks up every installed app
+that has one and sends each event **explicitly** to that package (so it also reaches apps that
+only register the receiver at runtime, as long as the manifest entry exists).
+
+```xml
+<receiver android:name=".GameEventsReceiver" android:exported="true">
+    <intent-filter>
+        <action android:name="app.gamenative.companion.EVENT" />
+    </intent-filter>
+</receiver>
+```
+
+Extras: `json` (String, the event), `type` (String), `seq` (long).
+
+## Receiving: ContentProvider
+
+Authority is `<applicationId>.companion`, so `app.gamenative.companion` for the store build and
+`app.gamenative.bridge.companion` for the side-by-side test build. Add both to `<queries>`:
+
+```xml
+<queries>
+    <provider android:authorities="app.gamenative.companion" />
+    <provider android:authorities="app.gamenative.bridge.companion" />
+</queries>
+```
+
+* `content://<authority>/state`: one row `(seq, json)`, the current snapshot.
+* `content://<authority>/events?after=<seq>`: buffered events (last 500) with a larger seq.
+
+Use the provider to catch up after your app was started or GameNative restarted; use the
+broadcast for live updates. Deduplicate on `(boot, seq)`.
+
+## Event format (v1)
+
+```json
+{"v":1,"seq":12,"boot":"6f0c…","ts":1766160000000,"type":"achievement_unlocked",
+ "appId":2689930,"name":"Detective Instinct: Farewell, My Beloved","store":"STEAM",
+ "data":{"name":"ATruth","displayName":"The Truth","icon":"https://…","unlockTime":1766160000}}
+```
+
+`data` by type:
+
+* `game_started`: `startedAt`
+* `game_stopped`: `reason`, `startedAt`, `playedSec`
+* `achievement_unlocked`: `name` (API name), `displayName`, `icon`, `unlockTime` (unix s)
+* `stat_changed`: `name`, `type`, `value`, `previous`
+* `save_changed`: `files: [{file, mtime, size, created} | {file, deleted:true}]`
+  (paths shortened to `C:/users/...` or the game folder)
+* `cloud_sync`: `phase` (`launch`/`exit`), `result` (SyncResult name, `Done`, `Failed`)
+* `perf`: `fps`, `cpuTempC`, `gpuTempC`, `batteryTempC`, `batteryPct` (each optional)
+
+`state` JSON: `{v, boot, source, seq, running, game:{appId, containerId, store, name,
+startedAt, achievements:[{name, earned, displayName?, unlockTime?}], stats:{name:value},
+lastSave, lastSync, perf}}`.
+
+## Sending input (gamepad macros)
+
+A companion can press controller buttons for the player, e.g. "open the menu, switch tab with RB,
+move down twice, confirm". The buttons are merged into Player 1's pad state inside GameNative
+(`WinHandler`), the same path a real controller uses; nothing touches the game or Wine processes.
+
+Security model:
+
+* The caller is identified by its uid (`Message.sendingUid`), not by anything it claims.
+* The first request from an app shows a GameNative notification "<app> wants to press controller
+  buttons" with **Allow** / **Deny**; until the user allows it every request returns `not_allowed`.
+* Only while a game is running; one macro at a time; at most 64 steps, 15 s per macro and
+  20 macros per minute per app; steps shorter than 30 ms are stretched.
+* A toast names the app when it starts sending input (at most every 15 s), and each macro is
+  published as a `companion_input` event (`package`, `id`, `label`, `steps`).
+* Do not use macros in online modes with anti-cheat or rules against macros (e.g. MGSV FOB).
+
+Bind to `<applicationId>/app.gamenative.companion.CompanionInputService` with a `Messenger`
+(add `<package android:name="app.gamenative"/>` / `app.gamenative.bridge` to `<queries>`):
+
+| `what` | request | bundle |
+|---|---|---|
+| 1 | RUN | `json`: macro |
+| 2 | CANCEL | (cancels your running macro) |
+| 3 | STATUS | |
+
+Replies arrive on `msg.replyTo` with `what=100`, bundle `id`, `status`, `error?`.
+Status: `started`, then `done` / `cancelled` / `failed`; or immediately `not_allowed`, `no_game`,
+`busy`, `rate_limited`; STATUS answers `ready` / `busy` / `no_game` / `not_allowed`.
+
+Macro:
+
+```json
+{"id":"supply-1","label":"Supply drop","steps":[
+  {"down":"Y","ms":700}, {"up":"Y"},
+  {"tap":"RB","ms":100,"gap":150},
+  {"tap":"DOWN"}, {"tap":"DOWN"},
+  {"tap":"A","ms":120,"gap":200},
+  {"wait":300},
+  {"tap":"B"}
+]}
+```
+
+* `tap`: press, hold `ms` (default 100), release, wait `gap` (default 80).
+* `down` / `up`: hold or release, then wait `ms` (default 0). Everything still held is released at the end.
+* `wait`: milliseconds.
+* `stick`: `"L"`/`"R"` with `x`, `y` in -1..1 and `ms`; `{"stick":"L","x":0,"y":0}` re-centres.
+* Buttons: `A B X Y LB RB LT RT BACK START L3 R3 UP DOWN LEFT RIGHT` (`DPAD_` prefix accepted).
+  A string or an array (chord) is accepted.
+
+Test from adb with the test receiver:
+
+```
+adb shell am start -n app.gamenative.eventlog/.MacroActivity --es target app.gamenative.bridge \
+  --es json '{"id":"t1","steps":[{"tap":"A"}]}'
+adb logcat -s GNEventLog
+```

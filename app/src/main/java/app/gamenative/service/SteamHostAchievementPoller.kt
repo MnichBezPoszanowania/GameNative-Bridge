@@ -36,6 +36,9 @@ class SteamHostAchievementPoller(
                     if (!notifiedNames.add(unlock.apiName)) continue
                     if (unlock.apiName !in displayNameMap) loadSchema()
                     val displayName = displayNameMap[unlock.apiName] ?: unlock.apiName
+                    app.gamenative.companion.CompanionEvents.achievementUnlocked(
+                        appId, unlock.apiName, displayName, iconUrlMap[unlock.apiName], unlock.unlockTime,
+                    )
                     if (PrefManager.achievementShowNotification) {
                         AchievementNotificationManager.show(displayName, iconUrlMap[unlock.apiName])
                     }

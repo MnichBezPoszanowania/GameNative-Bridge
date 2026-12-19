@@ -806,6 +806,7 @@ fun XServerScreen(
             raw
         }
     }
+    app.gamenative.companion.CompanionEvents.fpsProvider = fpsProvider
 
     fun applyPerformanceHudConfig(config: PerformanceHudConfig) {
         ui.performanceHudConfig = config
@@ -5174,6 +5175,11 @@ private fun setupXEnvironment(
         }
     }
 
+    if (!bootToContainer) {
+        runCatching { app.gamenative.companion.CompanionEvents.gameStarted(context, appId, gameSource.name, container) }
+            .onFailure { Timber.tag("companion").w(it, "gameStarted failed") }
+    }
+
     envVars.clear()
     xServerState.value = xServerState.value.copy(
         dxwrapperConfig = null,
@@ -5779,6 +5785,7 @@ private fun exit(
     }
 
     PerfSampler.halt()
+    runCatching { app.gamenative.companion.CompanionEvents.gameStopped(reason) }
 
     val sessionProperties = mapOf(
         "game_name" to ContainerUtils.resolveGameName(appId),
