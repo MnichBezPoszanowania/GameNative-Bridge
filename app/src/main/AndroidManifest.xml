@@ -38,6 +38,10 @@
 
     <queries>
         <package android:name="com.android.vending" />
+        <!-- companion apps that want game events (CompanionEvents) -->
+        <intent>
+            <action android:name="app.gamenative.companion.EVENT" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.android.package-archive" />
@@ -267,6 +271,19 @@
         -->
         <receiver
             android:name=".service.NotificationActionReceiver"
+            android:exported="false" />
+
+        <!-- Companion apps: read-only game state/events, see docs/companion-events.md -->
+        <provider
+            android:name="app.gamenative.companion.CompanionEventsProvider"
+            android:authorities="${applicationId}.companion"
+            android:exported="true" />
+        <!-- Companion apps: gamepad macros, allowed per app by the user (CompanionInput) -->
+        <service
+            android:name="app.gamenative.companion.CompanionInputService"
+            android:exported="true" />
+        <receiver
+            android:name="app.gamenative.companion.CompanionInputApprovalReceiver"
             android:exported="false" />
 
         <!-- FileProvider for secure file sharing (for APK installation) -->

@@ -54,6 +54,7 @@ class AchievementWatcher(
             }
         }
         Timber.tag("achievements").d("AchievementWatcher seeded ${notifiedNames.size} pre-existing achievements")
+        app.gamenative.companion.CompanionEvents.achievementsKnown(appId, notifiedNames)
 
         // Start Watching for the specific achievement JSON file changes
         for (dir in watchDirs) {
@@ -92,6 +93,9 @@ class AchievementWatcher(
                 hasNewUnlocks = true
                 val displayName = displayNameMap[name] ?: name
                 val iconUrl = iconUrlMap[name]
+                app.gamenative.companion.CompanionEvents.achievementUnlocked(
+                    appId, name, displayName, iconUrl, entry.optLong("earned_time", 0L),
+                )
 
                 if (PrefManager.achievementShowNotification) {
                     AchievementNotificationManager.show(displayName, iconUrl)

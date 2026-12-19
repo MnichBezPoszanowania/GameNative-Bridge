@@ -170,6 +170,37 @@ public class WinHandler {
      * UDP gamepad state sends to one client port. At most one is queued; a newer state updates it in place.
      * A packet identical to the last one sent to the port is skipped.
      */
+    // Companion input (app.gamenative.companion.CompanionInput): buttons/axes a whitelisted companion app
+    // holds on Player 1, merged on top of the real pad. null = nothing injected.
+    private volatile GamepadState companionOverlay;
+
+    /** Sets (or clears with null) the companion overlay and pushes the merged state to the game. */
+    public void setCompanionOverlay(GamepadState overlay) {
+        companionOverlay = overlay;
+        GamepadState base = null;
+        if (isVirtualGamepadActive()) base = inputControlsView.getProfile().getGamepadState();
+        else if (currentController != null) base = currentController.state;
+        if (base == null) base = new GamepadState();
+        if (gamepadBuffer != null) writeGamepadState(base, gamepadBuffer, 0);
+        sendGamepadState();
+    }
+
+    private GamepadState mergeCompanionOverlay(GamepadState state, int slot) {
+        final GamepadState o = companionOverlay;
+        if (o == null || slot != 0 || state == null) return state;
+        GamepadState m = new GamepadState();
+        m.buttons = (short) (state.buttons | o.buttons);
+        for (int i = 0; i < 4; i++) m.dpad[i] = state.dpad[i] || o.dpad[i];
+        m.triggerL = Math.max(state.triggerL, o.triggerL);
+        m.triggerR = Math.max(state.triggerR, o.triggerR);
+        boolean oL = o.thumbLX != 0 || o.thumbLY != 0, oR = o.thumbRX != 0 || o.thumbRY != 0;
+        m.thumbLX = oL ? o.thumbLX : state.thumbLX;
+        m.thumbLY = oL ? o.thumbLY : state.thumbLY;
+        m.thumbRX = oR ? o.thumbRX : state.thumbRX;
+        m.thumbRY = oR ? o.thumbRY : state.thumbRY;
+        return m;
+    }
+
     private final class GamepadStatePort implements Runnable {
         final int port;
 
@@ -198,7 +229,7 @@ public class WinHandler {
                 if (gamepadStatePorts.get(port) != this) return;
                 enabled = this.enabled;
                 deviceId = this.deviceId;
-                state = this.state;
+                state = mergeCompanionOverlay(this.state, 0);
                 if (forgetLastSent) {
                     forgetLastSent = false;
                     lastSentSize = -1;
@@ -1441,6 +1472,7 @@ public class WinHandler {
 
     /** Writes a gamepad state to a slot's shared memory and notifies the readers only if something changed. */
     private void writeGamepadState(GamepadState state, MappedByteBuffer buffer, int slot) {
+        state = mergeCompanionOverlay(state, slot);
         boolean changed = putIntIfChanged(buffer, OFF_CONNECTED, 1);
 
         // Axes: write by fixed offsets, not sequential position
