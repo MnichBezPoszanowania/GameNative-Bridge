@@ -348,6 +348,9 @@ public class Container {
     }
 
     public static boolean isX11Display(String containerVariant, String displayServer) {
+        // The downloaded gamescope/Xwayland are built for /data/user/0/app.gamenative, so a side-by-side
+        // build under another package (".bridge") cannot start them; use the built-in X server there.
+        if (app.gamenative.BuildConfig.APPLICATION_ID.endsWith(".bridge")) return true;
         return !BIONIC.equalsIgnoreCase(containerVariant) || !DISPLAY_SERVER_GAMESCOPE.equalsIgnoreCase(displayServer);
     }
 
