@@ -199,6 +199,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 import app.gamenative.data.DownloadingAppInfo
@@ -3391,6 +3392,9 @@ class SteamService : Service(), IChallengeUrlChanged {
             playtimePaused = false
         }
 
+        private const val LAUNCH_SYNC_TIMEOUT_MS = 120_000L
+        private const val LAUNCH_INTENT_TIMEOUT_MS = 20_000L
+
         fun beginLaunchApp(
             appId: Int,
             parentScope: CoroutineScope = CoroutineScope(Dispatchers.IO),
@@ -3424,7 +3428,10 @@ class SteamService : Service(), IChallengeUrlChanged {
                             instance?.let { steamInstance ->
                                 getAppInfoOf(appId)?.let { appInfo ->
                                     steamInstance._steamCloud?.let { steamCloud ->
-                                        val postSyncInfo = SteamAutoCloud.syncUserFiles(
+                                        // A dropped Steam connection can leave these jobs unanswered forever, which
+                                        // froze the launch on "Syncing saves". Bound them; on timeout the launch shows
+                                        // the normal sync-failed dialog instead of hanging.
+                                        val syncJob = SteamAutoCloud.syncUserFiles(
                                             appInfo = appInfo,
                                             clientId = clientId,
                                             steamInstance = steamInstance,
@@ -3434,9 +3441,15 @@ class SteamService : Service(), IChallengeUrlChanged {
                                             prefixToPath = prefixToPath,
                                             onProgress = onProgress,
                                             chromiumProfileSync = chromiumProfileSync,
-                                        ).await()
+                                        )
+                                        val postSyncInfo = withTimeoutOrNull(LAUNCH_SYNC_TIMEOUT_MS) { syncJob.await() }
+                                            ?: run {
+                                                syncJob.cancel()
+                                                Timber.e("Cloud sync for appId=%d timed out after %d ms", appId, LAUNCH_SYNC_TIMEOUT_MS)
+                                                PostSyncInfo(SyncResult.UnknownFail)
+                                            }
 
-                                        postSyncInfo?.let { info ->
+                                        postSyncInfo.let { info ->
                                             syncResult = info
 
                                             if (info.syncResult == SyncResult.Success || info.syncResult == SyncResult.UpToDate) {
@@ -3447,13 +3460,20 @@ class SteamService : Service(), IChallengeUrlChanged {
                                                     EOSType.WinUnknown,
                                                 )
 
-                                                val pendingRemoteOperations = steamCloud.signalAppLaunchIntent(
+                                                val launchIntent = steamCloud.signalAppLaunchIntent(
                                                     appId = appId,
                                                     clientId = clientId,
                                                     machineName = SteamUtils.getMachineName(steamInstance),
                                                     ignorePendingOperations = ignorePendingOperations,
                                                     osType = EOSType.WinUnknown,
-                                                ).await()
+                                                )
+                                                // Saves are already in sync here; if Steam doesn't answer, launch anyway.
+                                                val pendingRemoteOperations = withTimeoutOrNull(LAUNCH_INTENT_TIMEOUT_MS) { launchIntent.await() }
+                                                    ?: run {
+                                                        launchIntent.cancel(true)
+                                                        Timber.w("signalAppLaunchIntent for appId=%d timed out, launching anyway", appId)
+                                                        emptyList()
+                                                    }
 
                                                 if (pendingRemoteOperations.isNotEmpty() && !ignorePendingOperations) {
                                                     syncResult = PostSyncInfo(
