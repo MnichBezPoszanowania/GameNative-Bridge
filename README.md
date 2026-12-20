@@ -1,8 +1,10 @@
 <div align="center">
 
-# GameNative Bridge
+# GameNative Duo
 
 **GameNative with a companion bridge: let a second-screen app follow your PC game live — and press buttons for you.**
+
+<sub>Formerly “GameNative Bridge”. Package id stays `app.gamenative.bridge` (build variant `bridge`), so existing installs, logins and companion apps keep working.</sub>
 
 Built for dual-screen Android handhelds like the AYN Thor: the game runs on the top screen in GameNative, a companion app (tracker, notebook, map, iDroid-style remote) runs on the bottom screen.
 
