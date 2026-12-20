@@ -2435,7 +2435,19 @@ fun XServerScreen(
 
                         override fun onUpdateWindowContent(window: Window) {
                             if (!xServerState.value.winStarted && window.isApplicationWindow()) {
-                                if (shouldShowMouseCursor()) renderer?.setCursorVisible(true)
+                                if (app.gamenative.BuildConfig.APPLICATION_ID.endsWith(".bridge")) {
+                                    // GameNative Duo: park the cursor in the bottom-right corner, hidden, until the
+                                    // player first moves the mouse or touches the screen.
+                                    val xs = getxServer()
+                                    xs.onNextPointerInput = null
+                                    xs.injectPointerMove(xs.screenInfo.width - 1, xs.screenInfo.height - 1)
+                                    renderer?.setCursorVisible(false)
+                                    xs.onNextPointerInput = Runnable {
+                                        if (shouldShowMouseCursor()) renderer?.setCursorVisible(true)
+                                    }
+                                } else if (shouldShowMouseCursor()) {
+                                    renderer?.setCursorVisible(true)
+                                }
                                 xServerState.value.winStarted = true
                             }
                             if (!getxServer().isFlatPresentationEnabled) return
