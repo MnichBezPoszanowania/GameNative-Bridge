@@ -229,7 +229,16 @@ public class XServer {
         return inputEventSink;
     }
 
+    /** Called once on the next pointer input from the user (move or button), then cleared. */
+    public volatile Runnable onNextPointerInput;
+
+    private void notifyPointerInput() {
+        Runnable r = onNextPointerInput;
+        if (r != null) { onNextPointerInput = null; r.run(); }
+    }
+
     public void injectPointerMove(int x, int y) {
+        notifyPointerInput();
         InputEventSink sink = inputEventSink;
         if (sink != null) {
             try (XLock lock = lock(Lockable.WINDOW_MANAGER, Lockable.INPUT_DEVICE)) {
@@ -249,6 +258,7 @@ public class XServer {
 
     public void injectPointerMoveDelta(int dx, int dy) {
         if (dx == 0 && dy == 0) return;
+        notifyPointerInput();
 
         InputEventSink sink = inputEventSink;
         if (sink != null) {
@@ -310,6 +320,7 @@ public class XServer {
     }
 
     public void injectPointerButtonPress(Pointer.Button buttonCode) {
+        notifyPointerInput();
         InputEventSink sink = inputEventSink;
         if (sink != null) {
             try (XLock lock = lock(Lockable.WINDOW_MANAGER, Lockable.INPUT_DEVICE)) {
