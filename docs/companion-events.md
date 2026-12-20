@@ -46,6 +46,11 @@ Authority is `<applicationId>.companion`, so `app.gamenative.companion` for the 
 
 * `content://<authority>/state`: one row `(seq, json)`, the current snapshot.
 * `content://<authority>/events?after=<seq>`: buffered events (last 500) with a larger seq.
+* `content://<authority>/saves`: rows `(mtime, json)`, one per Steam Cloud save file of the current or
+  last game: `{appId, file, mtime, size}` (`file` is the same short path as in `save_changed`).
+* `content://<authority>/save?file=<file>`: `openInputStream` on it gives that save file, read-only.
+  Only files listed by `saves` are served, so a companion can read progress even when the game is
+  installed in GameNative's private storage.
 
 Use the provider to catch up after your app was started or GameNative restarted; use the
 broadcast for live updates. Deduplicate on `(boot, seq)`.
