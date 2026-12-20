@@ -77,6 +77,8 @@ android {
         versionName = "1.4.2"
 
         buildConfigField("boolean", "GOLD", "false")
+        // false hides the "Enjoying GameNative? Become a member" pop-ups; Settings keeps the support link
+        buildConfigField("boolean", "MEMBERSHIP_PITCH", "true")
         fun secret(name: String) =
             project.findProperty(name) as String? ?: System.getenv(name) ?: ""
 
@@ -189,6 +191,7 @@ android {
         create("bridge") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".bridge"
+            buildConfigField("boolean", "MEMBERSHIP_PITCH", "false")
             matchingFallbacks += listOf("debug")
         }
         create("release-gold") {

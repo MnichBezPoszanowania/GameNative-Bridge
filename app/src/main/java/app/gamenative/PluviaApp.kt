@@ -74,6 +74,8 @@ class PluviaApp : SplitCompatApplication() {
         instance = this
 
         app.gamenative.companion.CompanionEvents.init(this)
+        // libevshim's constructor reads this in this process too; its fallback is /data/data/app.gamenative/files.
+        runCatching { android.system.Os.setenv("EVSHIM_BASE_PATH", filesDir.absolutePath, true) }
 
         preloadSystemLibraries()
 
