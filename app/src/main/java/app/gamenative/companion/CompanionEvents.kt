@@ -70,6 +70,10 @@ object CompanionEvents {
 
     private var session: Session? = null
 
+    /** Cloud-save files of the current or last game: short path (as in save_changed) -> absolute path, mtime, size. */
+    private val saveFiles = LinkedHashMap<String, Triple<String, Long, Long>>()
+    private var saveFilesAppId: Int? = null
+
     private class Session(
         val containerId: String,
         val appId: Int?,
@@ -200,6 +204,14 @@ object CompanionEvents {
             }
     }
 
+    /** Save files companions may read (read-only, see CompanionEventsProvider): (short, mtime, size). */
+    fun saveFileList(): Pair<Int?, List<Triple<String, Long, Long>>> = synchronized(lock) {
+        saveFilesAppId to saveFiles.map { (k, v) -> Triple(k, v.second, v.third) }
+    }
+
+    /** Only files the save watcher found for the game; anything else is refused. */
+    fun saveFile(short: String): File? = synchronized(lock) { saveFiles[short]?.first }?.let { File(it) }?.takeIf { it.isFile }
+
     fun eventsAfter(after: Long): List<Pair<Long, String>> = synchronized(lock) {
         events.filter { it.getLong("seq") > after }.map { it.getLong("seq") to it.toString() }
     }
@@ -308,6 +320,9 @@ object CompanionEvents {
             s.saves.clear()
             s.saves.putAll(now)
             s.savesSeeded = true
+            saveFiles.clear()
+            for ((path, v) in now) saveFiles[shortPath(path)] = Triple(path, v.first, v.second)
+            saveFilesAppId = s.appId
         }
         if (changed.length() > 0 && emitChanges) {
             val d = JSONObject().put("files", changed)
