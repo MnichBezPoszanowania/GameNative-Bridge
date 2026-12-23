@@ -6,8 +6,6 @@
 
 GameNative, tuned for the AYN Thor Max: start a game and its companion (tracker, notebook, map, remote) opens on the second screen, follows the game live and can press buttons for you.
 
-<sub>Not related to the separate project nono5822/GameNativeDuo. This fork was briefly called “GameNative Duo”; the package id has always been `app.gamenative.bridge`.</sub>
-
 [![Device](https://img.shields.io/badge/made%20for-AYN%20Thor%20Max-B14BE4?style=flat-square)](#made-for-the-ayn-thor-max)
 [![License](https://img.shields.io/badge/license-GPL%203.0-blue?style=flat-square)](LICENSE)
 [![Upstream](https://img.shields.io/badge/based%20on-GameNative-5865F2?style=flat-square&logo=github)](https://github.com/utkarshdalal/GameNative)
