@@ -75,7 +75,7 @@ comma-separated list of `<source>:<appId>`:
 
 ```json
 {"v":1,"seq":12,"boot":"6f0c…","ts":1766160000000,"type":"achievement_unlocked",
- "appId":2689930,"name":"Detective Instinct: Farewell, My Beloved","store":"STEAM",
+ "appId":480,"name":"Spacewar","store":"STEAM",
  "data":{"name":"ATruth","displayName":"The Truth","icon":"https://…","unlockTime":1766160000}}
 ```
 
