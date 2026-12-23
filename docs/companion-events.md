@@ -55,6 +55,22 @@ Authority is `<applicationId>.companion`, so `app.gamenative.companion` for the 
 Use the provider to catch up after your app was started or GameNative restarted; use the
 broadcast for live updates. Deduplicate on `(boot, seq)`.
 
+## Opening with the game
+
+On a device with a second screen, GameNative opens the matching companion there when its game
+starts, then returns input focus to the game. Declare which games the activity is for, as a
+comma-separated list of `<source>:<appId>`:
+
+```xml
+<activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+    <meta-data android:name="app.gamenative.companion.games" android:value="STEAM:480" />
+    <intent-filter>
+        <action android:name="app.gamenative.companion.OPEN" />
+        <category android:name="android.intent.category.DEFAULT" />
+    </intent-filter>
+</activity>
+```
+
 ## Event format (v1)
 
 ```json
