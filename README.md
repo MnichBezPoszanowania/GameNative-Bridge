@@ -2,11 +2,11 @@
 
 # GameNative Bridge
 
-**PC games on the top screen of your AYN Thor Max. Their companion app on the bottom one.**
+**PC games on the top screen of your AYN Thor. Their companion app on the bottom one.**
 
-GameNative, tuned for the AYN Thor Max: start a game and its companion (tracker, notebook, map, remote) opens on the second screen, follows the game live and can press buttons for you.
+GameNative, tuned for the AYN Thor: start a game and its companion (tracker, notebook, map, remote) opens on the second screen, follows the game live and can press buttons for you.
 
-[![Device](https://img.shields.io/badge/made%20for-AYN%20Thor%20Max-B14BE4?style=flat-square)](#made-for-the-ayn-thor-max)
+[![Device](https://img.shields.io/badge/made%20for-AYN%20Thor-B14BE4?style=flat-square)](#made-for-the-ayn-thor)
 [![License](https://img.shields.io/badge/license-GPL%203.0-blue?style=flat-square)](LICENSE)
 [![Upstream](https://img.shields.io/badge/based%20on-GameNative-5865F2?style=flat-square&logo=github)](https://github.com/utkarshdalal/GameNative)
 
@@ -16,22 +16,22 @@ GameNative, tuned for the AYN Thor Max: start a game and its companion (tracker,
 
 > **Status:** version 1.4.2.1 is the first release. Companions opening with their game is new in it and has not been tested with a real game yet.
 
-## Made for the AYN Thor Max
+## Made for the AYN Thor
 
-This fork is developed and tested on one device, the Thor Max:
+This fork is built around the two screens of the AYN Thor:
 
-| | AYN Thor Max | How the fork uses it |
+| | AYN Thor | How the fork uses it |
 |---|---|---|
 | **Top screen** | 1920×1080, up to 120 Hz | The PC game |
 | **Bottom screen** | 1240×1080, 60 Hz, touch | The companion app |
 | **Controls** | Built-in gamepad | Always the game's: opening a companion hands input focus back |
-| **Chip** | Snapdragon 8 Gen 2 class (reports as QCS8550) | 64-bit ARM build only |
-| **Memory and storage** | 16 GB RAM, 1 TB | |
-| **System** | Android 13 | |
+| **System** | Android 13, 64-bit ARM | Built for 64-bit ARM only |
 
-**Other devices:** the code has no Thor-only lock. Other Thor models and other dual-screen handhelds with Android 10 or newer and a 64-bit ARM chip may work, but they are untested. On a single screen it behaves like regular GameNative, without the automatic companion.
+**Tested on:** Thor Max (16 GB RAM, 1 TB). Other Thor models have not been tested yet; how well a game runs depends on the chip and memory of your model.
 
-### Quick start on the Thor Max
+**Other devices:** there is no Thor-only lock. Other dual-screen handhelds with Android 10 or newer and a 64-bit ARM chip may work, but they are untested. On a single screen it behaves like regular GameNative, without the automatic companion.
+
+### Quick start on the Thor
 
 1. Install GameNative Bridge with Obtainium (see [below](#install-and-update-with-obtainium)).
 2. Sign in to Steam and download a game. Data is separate from regular GameNative.
@@ -103,7 +103,7 @@ On machines with 16 GB RAM, limit Gradle memory in `gradle.properties` (for exam
 
 ## Branches
 
-- `companion-events` — GameNative Bridge for the Thor Max (this README)
+- `companion-events` — GameNative Bridge for the Thor (this README)
 - `master` — mirror of upstream GameNative
 
 Updates from upstream are merged into `companion-events` from time to time.
