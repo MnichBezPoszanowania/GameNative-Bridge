@@ -14,7 +14,7 @@ GameNative, tuned for the AYN Thor Max: start a game and its companion (tracker,
 
 > **This is an unofficial fork** of [GameNative](https://github.com/utkarshdalal/GameNative) by utkarshdalal and contributors. All credit for GameNative itself goes to them. This fork only adds the companion bridge described below. It is not affiliated with or endorsed by the GameNative project, AYN, Valve, or any game developer. For GameNative itself (downloads, support, Discord), please use the [upstream project](https://github.com/utkarshdalal/GameNative).
 
-> **Status:** the first downloadable release is being prepared. Companions opening with their game is new in it and still being tested.
+> **Status:** version 1.4.2.1 is the first release. Companions opening with their game is new in it and has not been tested with a real game yet.
 
 ## Made for the AYN Thor Max
 

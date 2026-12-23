@@ -42,6 +42,10 @@
         <intent>
             <action android:name="app.gamenative.companion.EVENT" />
         </intent>
+        <!-- companion apps to open with their game (CompanionLauncher) -->
+        <intent>
+            <action android:name="app.gamenative.companion.OPEN" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.android.package-archive" />
