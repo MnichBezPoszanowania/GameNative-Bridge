@@ -117,6 +117,8 @@ object CompanionEvents {
         }
         emit("game_started", s, JSONObject().put("startedAt", s.startedAt))
         s.job = scope.launch { pollLoop(s) }
+        runCatching { CompanionLauncher.openFor(context, gameSource, appId) }
+            .onFailure { Timber.tag("companion").w(it, "could not open the companion") }
     }
 
     fun isGameRunning(): Boolean = synchronized(lock) { session != null }

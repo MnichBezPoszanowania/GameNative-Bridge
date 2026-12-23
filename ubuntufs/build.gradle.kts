@@ -28,6 +28,10 @@ android {
     }
 
     buildTypes {
+        // Matches :app's bridge type; without it Gradle falls back to debug and compiles :app twice.
+        create("bridge") {
+            initWith(getByName("debug"))
+        }
         create("release-signed") {
             initWith(getByName("release"))
         }

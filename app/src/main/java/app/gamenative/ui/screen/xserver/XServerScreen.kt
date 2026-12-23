@@ -2436,7 +2436,7 @@ fun XServerScreen(
                         override fun onUpdateWindowContent(window: Window) {
                             if (!xServerState.value.winStarted && window.isApplicationWindow()) {
                                 if (app.gamenative.BuildConfig.APPLICATION_ID.endsWith(".bridge")) {
-                                    // GameNative Duo: park the cursor in the bottom-right corner, hidden, until the
+                                    // GameNative Bridge: park the cursor in the bottom-right corner, hidden, until the
                                     // player first moves the mouse or touches the screen.
                                     val xs = getxServer()
                                     xs.onNextPointerInput = null
