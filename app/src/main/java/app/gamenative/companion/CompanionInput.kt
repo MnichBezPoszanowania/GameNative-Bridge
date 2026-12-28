@@ -45,13 +45,14 @@ import timber.log.Timber
  *    logged and published as a `companion_input` event.
  *
  * Protocol (Messenger, see docs/companion-events.md): what=1 RUN (bundle "json"), what=2 CANCEL,
- * what=3 STATUS, what=4 FOCUS. Replies go to msg.replyTo with what=100 and bundle {id, status, error?}.
+ * what=3 STATUS, what=4 FOCUS, what=5 MOD (named command for the game's [CompanionMod]). Replies go to msg.replyTo with what=100 and bundle {id, status, error?}.
  */
 object CompanionInput {
     const val MSG_RUN = 1
     const val MSG_CANCEL = 2
     const val MSG_STATUS = 3
     const val MSG_FOCUS = 4
+    const val MSG_MOD = 5
     const val MSG_REPLY = 100
 
     private const val PREFS = "companion_input"
@@ -114,7 +115,7 @@ object CompanionInput {
                 CompanionLauncher.refocusGame(ctx)
                 return r(id, "focused")
             }
-            MSG_RUN -> Unit
+            MSG_RUN, MSG_MOD -> Unit
             else -> return r(id, "failed", "unknown request $what")
         }
         if (!isAllowed(ctx, pkg)) {
@@ -124,11 +125,26 @@ object CompanionInput {
         val handler = WinHandler.getActiveInstance()
         if (handler == null || !CompanionEvents.isGameRunning()) return r(id, "no_game")
         if (macro == null) return r(id, "failed", "bad json")
-        if (current?.isActive == true) return r(id, "busy")
+        if (what == MSG_RUN && current?.isActive == true) return r(id, "busy")
         val now = System.currentTimeMillis()
         val h = history.getOrPut(pkg) { ArrayDeque() }
         while (h.isNotEmpty() && now - h.first() > 60_000) h.removeFirst()
         if (h.size >= MAX_MACROS_PER_MIN) return r(id, "rate_limited")
+        if (what == MSG_MOD) {
+            val mod = CompanionEvents.mod() ?: return r(id, "no_mod")
+            val name = macro.optString("cmd")
+            val arg = macro.optString("arg")
+            if (!CompanionMod.valid(name, arg)) return r(id, "failed", "bad command")
+            h.addLast(now)
+            CompanionEvents.companionInput(pkg, id, macro.optString("label").ifEmpty { name }, 0)
+            r(id, "started")
+            scope.launch {
+                val error = runCatching { mod.send(name, arg) }.getOrElse { it.message ?: "error" }
+                Timber.tag("companion").i("Companion command $pkg $name $arg -> ${error ?: "done"}")
+                r(id, if (error == null) "done" else "failed", error)
+            }
+            return
+        }
         val steps = runCatching { parse(macro) }.getOrElse { return r(id, "failed", it.message) }
         h.addLast(now)
 
@@ -268,12 +284,13 @@ object CompanionInput {
         )
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("$name wants to press controller buttons")
-            .setContentText("Allow $name to send gamepad input to games you run in GameNative?")
+            .setContentTitle("$name wants to control your game")
+            .setContentText("Allow $name to press buttons and send commands in games you run in GameNative?")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
                     "$name ($pkg) asks to send gamepad button presses (macros) to the game you are playing. " +
-                        "It works like pressing the buttons yourself. Do not allow it for online games with " +
+                        "It works like pressing the buttons yourself. If you installed a companion mod in the game, " +
+                        "it can also send commands to that mod. Do not allow it for online games with " +
                         "anti-cheat or rules against macros.",
                 ),
             )

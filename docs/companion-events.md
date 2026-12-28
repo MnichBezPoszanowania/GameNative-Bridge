@@ -88,11 +88,12 @@ comma-separated list of `<source>:<appId>`:
 * `save_changed`: `files: [{file, mtime, size, created} | {file, deleted:true}]`
   (paths shortened to `C:/users/...` or the game folder)
 * `cloud_sync`: `phase` (`launch`/`exit`), `result` (SyncResult name, `Done`, `Failed`)
+* `mod_state`: the data of the game's companion mod (below); empty when the mod stopped answering
 * `perf`: `fps`, `cpuTempC`, `gpuTempC`, `batteryTempC`, `batteryPct` (each optional)
 
 `state` JSON: `{v, boot, source, seq, running, game:{appId, containerId, store, name,
 startedAt, achievements:[{name, earned, displayName?, unlockTime?}], stats:{name:value},
-lastSave, lastSync, perf}}`.
+lastSave, lastSync, perf, mod?}}`.
 
 ## Sending input (gamepad macros)
 
@@ -103,8 +104,8 @@ move down twice, confirm". The buttons are merged into Player 1's pad state insi
 Security model:
 
 * The caller is identified by its uid (`Message.sendingUid`), not by anything it claims.
-* The first request from an app shows a GameNative notification "<app> wants to press controller
-  buttons" with **Allow** / **Deny**; until the user allows it every request returns `not_allowed`.
+* The first request from an app shows a GameNative notification "<app> wants to control your
+  game" with **Allow** / **Deny**; until the user allows it every request returns `not_allowed`.
 * Only while a game is running; one macro at a time; at most 64 steps, 15 s per macro and
   20 macros per minute per app; steps shorter than 30 ms are stretched.
 * A toast names the app when it starts sending input (at most every 15 s), and each macro is
@@ -119,6 +120,7 @@ Bind to `<applicationId>/app.gamenative.companion.CompanionInputService` with a 
 | 1 | RUN | `json`: macro |
 | 2 | CANCEL | (cancels your running macro) |
 | 3 | STATUS | |
+| 5 | MOD | `json`: `{id, cmd, arg?, label?}`, a named command for the game's companion mod (below) |
 | 4 | FOCUS | gives gamepad focus back to the running game, e.g. after typing in the companion (needs no permission) |
 
 Replies arrive on `msg.replyTo` with `what=100`, bundle `id`, `status`, `error?`.
@@ -144,6 +146,22 @@ Macro:
 * `stick`: `"L"`/`"R"` with `x`, `y` in -1..1 and `ms`; `{"stick":"L","x":0,"y":0}` re-centres.
 * Buttons: `A B X Y LB RB LT RT BACK START L3 R3 UP DOWN LEFT RIGHT` (`DPAD_` prefix accepted).
   A string or an array (chord) is accepted.
+
+## Talking to a mod in the game
+
+If the user installed a mod that supports it, a companion can ask the game to do something by name
+instead of pressing buttons, and read live data. The mod opts in by having a folder `gn_companion`
+in the game's folder (Steam games only for now). GameNative touches two files there and no others:
+
+* `command.txt`, written by GameNative: one line `<seq>|<name>|<argument>|`. The mod runs it once per
+  new `seq`, and ignores what it finds on its first look.
+* `state.json`, written by the mod: one JSON object, rewritten at least every 15 s while the game runs.
+  `ack: {"seq":"…","ok":true|false,"why":"…"}` answers the last command. Everything else is up to
+  the mod and reaches companions as `game.mod` in `state` and as `mod_state` events. Max 64 KB.
+
+Both files are removed when the game starts. Names and arguments may only contain letters, digits
+and `_`. The same **Allow** and the same limit of 20 per minute apply as for macros. MOD answers
+`started`, then `done` or `failed` (`error` = the mod's `why`, or `no_answer` after 4 s), or `no_mod`.
 
 Test from adb with the test receiver:
 

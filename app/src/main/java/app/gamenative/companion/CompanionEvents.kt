@@ -92,6 +92,8 @@ object CompanionEvents {
         var statsDirs: List<File> = emptyList()
         var statTypes: Map<String, String> = emptyMap()
         var saveRoots: List<Pair<File, String>> = emptyList() // dir + glob pattern
+        @Volatile var mod: CompanionMod? = null
+        var lastMod: JSONObject? = null
     }
 
     fun init(context: Context) {
@@ -115,6 +117,9 @@ object CompanionEvents {
             runCatching { prepareSteam(context, s, container) }
                 .onFailure { Timber.tag("companion").w(it, "prepareSteam failed") }
         }
+        if (gameSource == "STEAM" && appId != null) {
+            s.mod = runCatching { CompanionMod.open(File(SteamService.getAppDirPath(appId))) }.getOrNull()
+        }
         emit("game_started", s, JSONObject().put("startedAt", s.startedAt))
         s.job = scope.launch { pollLoop(s) }
         runCatching { CompanionLauncher.openFor(context, gameSource, appId) }
@@ -122,6 +127,9 @@ object CompanionEvents {
     }
 
     fun isGameRunning(): Boolean = synchronized(lock) { session != null }
+
+    /** The running game's companion mod, if the user installed one (see [CompanionMod]). */
+    fun mod(): CompanionMod? = synchronized(lock) { session?.mod }
 
     /** Published so other companions and the user can see who sent input. */
     fun companionInput(pkg: String, id: String?, label: String?, steps: Int) {
@@ -200,7 +208,8 @@ object CompanionEvents {
                             .put("stats", JSONObject(s.stats as Map<*, *>))
                             .putOpt("lastSave", s.lastSave)
                             .putOpt("lastSync", s.lastSync)
-                            .putOpt("perf", s.lastPerf),
+                            .putOpt("perf", s.lastPerf)
+                            .putOpt("mod", s.lastMod),
                     )
                 }
             }
@@ -262,10 +271,19 @@ object CompanionEvents {
         while (scope.isActive && synchronized(lock) { session === s }) {
             runCatching { pollStats(s, emitChanges = tick > 0) }
             runCatching { pollSaves(s, emitChanges = true) }
+            runCatching { pollMod(s) }
             if (tick % PERF_EVERY_TICKS == 0) runCatching { samplePerf(s) }
             tick++
             delay(POLL_MS)
         }
+    }
+
+    /** `mod_state` when the mod's data changed; empty data when the mod stopped answering. */
+    private fun pollMod(s: Session) {
+        val mod = s.mod ?: return
+        val now = mod.state()?.apply { remove("t"); remove("ack") }
+        val before = synchronized(lock) { s.lastMod.also { s.lastMod = now } }
+        if (now?.toString() != before?.toString()) emit("mod_state", s, now?.let { JSONObject(it.toString()) } ?: JSONObject())
     }
 
     private fun pollStats(s: Session, emitChanges: Boolean) {
