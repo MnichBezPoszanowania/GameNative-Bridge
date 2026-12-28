@@ -68,7 +68,8 @@ object CompanionLauncher {
     internal fun handles(games: String?, game: String): Boolean =
         games?.split(',')?.any { it.trim().equals(game, ignoreCase = true) } == true
 
-    private fun refocusGame(ctx: Context) {
+    /** moveToFront keeps the activity resumed; starting it again would pause it and suspend the game. */
+    internal fun refocusGame(ctx: Context) {
         if (!CompanionEvents.isGameRunning()) return
         runCatching {
             ctx.getSystemService(ActivityManager::class.java).appTasks.firstOrNull()?.moveToFront()

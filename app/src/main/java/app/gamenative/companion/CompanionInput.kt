@@ -45,12 +45,13 @@ import timber.log.Timber
  *    logged and published as a `companion_input` event.
  *
  * Protocol (Messenger, see docs/companion-events.md): what=1 RUN (bundle "json"), what=2 CANCEL,
- * what=3 STATUS. Replies go to msg.replyTo with what=100 and bundle {id, status, error?}.
+ * what=3 STATUS, what=4 FOCUS. Replies go to msg.replyTo with what=100 and bundle {id, status, error?}.
  */
 object CompanionInput {
     const val MSG_RUN = 1
     const val MSG_CANCEL = 2
     const val MSG_STATUS = 3
+    const val MSG_FOCUS = 4
     const val MSG_REPLY = 100
 
     private const val PREFS = "companion_input"
@@ -107,6 +108,11 @@ object CompanionInput {
             MSG_CANCEL -> {
                 if (currentPkg == pkg) current?.cancel()
                 return r(id, "cancel_requested")
+            }
+            // Presses nothing, so it needs no permission: a companion hands the gamepad back after typing.
+            MSG_FOCUS -> {
+                CompanionLauncher.refocusGame(ctx)
+                return r(id, "focused")
             }
             MSG_RUN -> Unit
             else -> return r(id, "failed", "unknown request $what")

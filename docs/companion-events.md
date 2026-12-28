@@ -119,6 +119,7 @@ Bind to `<applicationId>/app.gamenative.companion.CompanionInputService` with a 
 | 1 | RUN | `json`: macro |
 | 2 | CANCEL | (cancels your running macro) |
 | 3 | STATUS | |
+| 4 | FOCUS | gives gamepad focus back to the running game, e.g. after typing in the companion (needs no permission) |
 
 Replies arrive on `msg.replyTo` with `what=100`, bundle `id`, `status`, `error?`.
 Status: `started`, then `done` / `cancelled` / `failed`; or immediately `not_allowed`, `no_game`,
