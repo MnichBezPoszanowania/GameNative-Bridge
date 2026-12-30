@@ -2770,7 +2770,10 @@ fun XServerScreen(
                             runCatching { NeuralScaleNpu.endSession() }
                                 .onFailure { Timber.w(it, "Error releasing NPU session after setup failure") }
                             PluviaApp.xEnvironment = null
-                            if (!launchCancel.get()) onGameLaunchError?.invoke("Failed to setup wine: ${e.message}")
+                            if (!launchCancel.get()) {
+                                runCatching { app.gamenative.companion.CompanionEvents.gameStopped("launch_failed") }
+                                onGameLaunchError?.invoke("Failed to setup wine: ${e.message}")
+                            }
                         } finally {
                             setupExecutor.shutdown()
                         }
@@ -5188,9 +5191,11 @@ private fun setupXEnvironment(
         }
     }
 
-    if (!bootToContainer) {
+    if (!bootToContainer && !launchCancel.get()) {
         runCatching { app.gamenative.companion.CompanionEvents.gameStarted(context, appId, gameSource.name, container) }
             .onFailure { Timber.tag("companion").w(it, "gameStarted failed") }
+        // exit() cancels first and reports the stop after that; if it did both meanwhile, nobody else ends this session
+        if (launchCancel.get()) runCatching { app.gamenative.companion.CompanionEvents.gameStopped("launch_cancelled") }
     }
 
     envVars.clear()

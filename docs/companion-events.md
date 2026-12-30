@@ -82,7 +82,8 @@ comma-separated list of `<source>:<appId>`:
 `data` by type:
 
 * `game_started`: `startedAt`
-* `game_stopped`: `reason`, `startedAt`, `playedSec`
+* `game_stopped`: `reason`, `startedAt`, `playedSec`. Always the last event of a session, also when the
+  start failed (`launch_failed`) or was called off (`launch_cancelled`)
 * `achievement_unlocked`: `name` (API name), `displayName`, `icon`, `unlockTime` (unix s)
 * `stat_changed`: `name`, `type`, `value`, `previous`
 * `save_changed`: `files: [{file, mtime, size, created} | {file, deleted:true}]`
@@ -158,6 +159,9 @@ in the game's folder (Steam games only for now). GameNative touches two files th
 * `state.json`, written by the mod: one JSON object, rewritten at least every 15 s while the game runs.
   `ack: {"seq":"…","ok":true|false,"why":"…"}` answers the last command. Everything else is up to
   the mod and reaches companions as `game.mod` in `state` and as `mod_state` events. Max 64 KB.
+
+A file that is half written or being replaced is not taken for a missing one: companions keep seeing the last
+complete state for up to 20 s. Commands are sent one at a time, each after the answer to the one before.
 
 Both files are removed when the game starts. Names and arguments may only contain letters, digits
 and `_`. The same **Allow** and the same limit of 20 per minute apply as for macros. MOD answers

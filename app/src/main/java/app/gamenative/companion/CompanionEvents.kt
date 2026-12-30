@@ -72,6 +72,9 @@ object CompanionEvents {
 
     private var session: Session? = null
 
+    /** Achievements already earned, per game; the watcher reports them before [gameStarted] creates the session. */
+    private var knownAchievements: Pair<Int, List<String>>? = null
+
     /** Cloud-save files of the current or last game: short path (as in save_changed) -> absolute path, mtime, size. */
     private val saveFiles = LinkedHashMap<String, Triple<String, Long, Long>>()
     private var saveFilesAppId: Int? = null
@@ -96,6 +99,9 @@ object CompanionEvents {
         var saveRoots: List<Pair<File, String>> = emptyList() // dir + glob pattern
         @Volatile var mod: CompanionMod? = null
         var lastMod: JSONObject? = null
+
+        /** Set once `game_stopped` is due: a poll still under way must not publish anything after it. */
+        var closed = false
     }
 
     fun init(context: Context) {
@@ -112,8 +118,11 @@ object CompanionEvents {
         val name = runCatching { ContainerUtils.resolveGameName(containerId) }.getOrDefault(containerId)
         val s = Session(containerId, appId, gameSource, name, System.currentTimeMillis())
         synchronized(lock) {
-            session?.job?.cancel()
+            session?.let { it.job?.cancel(); it.closed = true }
             session = s
+            knownAchievements?.takeIf { it.first == appId }?.let { (_, names) -> addKnown(s, names) }
+            // the previous game's files must not be offered as this game's
+            if (saveFilesAppId != appId) { saveFiles.clear(); saveFilesAppId = null }
         }
         if (gameSource == "STEAM" && appId != null) {
             runCatching { prepareSteam(context, s, container) }
@@ -149,6 +158,7 @@ object CompanionEvents {
         // one last look so a save written on the way out is not lost
         runCatching { pollSaves(s, emitChanges = true) }
         runCatching { pollStats(s, emitChanges = true) }
+        synchronized(lock) { s.closed = true }
         emit(
             "game_stopped", s,
             JSONObject()
@@ -160,10 +170,14 @@ object CompanionEvents {
 
     /** Achievements that were already earned when the game started. */
     fun achievementsKnown(appId: Int, names: Collection<String>) {
-        val s = sessionFor(appId) ?: return
         synchronized(lock) {
-            for (n in names) s.achievements.getOrPut(n) { JSONObject().put("name", n).put("earned", true) }
+            knownAchievements = appId to names.toList()
+            session?.takeIf { it.appId == appId }?.let { addKnown(it, names) }
         }
+    }
+
+    private fun addKnown(s: Session, names: Collection<String>) {
+        for (n in names) s.achievements.getOrPut(n) { JSONObject().put("name", n).put("earned", true) }
     }
 
     fun achievementUnlocked(appId: Int, apiName: String, displayName: String?, iconUrl: String?, unlockTime: Long?) {
@@ -298,7 +312,8 @@ object CompanionEvents {
                 val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
                 val type = s.statTypes[f.name.lowercase()] ?: "int"
                 val value: Any = if (type.contains("float", true) || type.contains("avg", true)) {
-                    bb.float.toDouble()
+                    // JSON has no NaN or infinity: one such value would make the whole state unreadable
+                    bb.float.toDouble().takeIf { it.isFinite() } ?: continue
                 } else {
                     bb.int
                 }
@@ -327,6 +342,7 @@ object CompanionEvents {
         }
         val changed = JSONArray()
         synchronized(lock) {
+            if (s.closed) return
             for ((path, v) in now) {
                 if (s.saves[path] != v) {
                     if (s.savesSeeded) {
@@ -390,6 +406,7 @@ object CompanionEvents {
     private fun emit(type: String, s: Session?, data: JSONObject, appIdOverride: Int? = null) {
         val ev: JSONObject
         synchronized(lock) {
+            if (s?.closed == true && type != "game_stopped") return
             seq++
             ev = JSONObject()
                 .put("v", PROTOCOL_VERSION)

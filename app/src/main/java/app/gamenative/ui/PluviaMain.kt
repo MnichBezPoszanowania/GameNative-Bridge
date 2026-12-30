@@ -578,6 +578,17 @@ fun PluviaMain(
             if (currentRoute != PluviaScreen.XServer.route && currentRoute != PluviaScreen.WebView.route) {
                 navController.navigate(PluviaScreen.XServer.route)
             }
+        } else if (PluviaApp.xEnvironment != null && navController.currentDestination?.route == PluviaScreen.XServer.route &&
+            state.launchedAppId.isNotEmpty() && state.launchedAppId != resolvedAppId
+        ) {
+            // The game screen would keep showing the running game but treat it as the requested one from here on,
+            // cloud saves included. Closing it here could lose unsaved progress, so that is left to the player.
+            Timber.w("[IntentLaunch]: $resolvedAppId not started, ${state.launchedAppId} is still running")
+            viewModel.setLoadingDialogVisible(false)
+            IntentLaunchManager.clearTemporaryOverride(resolvedAppId)
+            SnackbarManager.show(
+                context.getString(R.string.intent_launch_other_game_running, ContainerUtils.resolveGameName(state.launchedAppId)),
+            )
         } else {
             MainActivity.wasLaunchedViaExternalIntent = true
             trackGameLaunched(context, resolvedAppId)

@@ -1,6 +1,8 @@
 package app.gamenative.companion
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
@@ -18,18 +20,37 @@ import java.io.File
  */
 class CompanionMod private constructor(private val dir: File) {
     private var lastSeq = 0L
+    private val sending = Mutex()
+
+    /** The last complete state and the file time it had. */
+    private var lastGood: Pair<String, Long>? = null
 
     /** The mod's latest state, or null when the mod is not (or no longer) answering. */
+    @Synchronized
     fun state(): JSONObject? {
         val f = File(dir, STATE)
-        if (!f.isFile || f.length() > MAX_STATE_BYTES) return null
-        if (System.currentTimeMillis() - f.lastModified() > ALIVE_MS) return null
-        // the mod may be in the middle of writing: the caller simply tries again
-        return runCatching { JSONObject(f.readText()) }.getOrNull()
+        val time = f.lastModified()
+        if (time > 0 && f.length() <= MAX_STATE_BYTES) {
+            val text = runCatching { f.readText() }.getOrNull()
+            val json = text?.let { runCatching { JSONObject(it) }.getOrNull() }
+            if (json != null) {
+                lastGood = text to time
+                return json.takeIf { alive(time) }
+            }
+        }
+        // The mod is in the middle of writing or replacing the file: that is not the same as no answer.
+        return lastGood?.takeIf { alive(it.second) }?.let { JSONObject(it.first) }
     }
 
-    /** Sends one command and waits for the mod's answer. Returns null on success, otherwise a reason. */
-    suspend fun send(name: String, arg: String): String? {
+    private fun alive(time: Long) = System.currentTimeMillis() - time <= ALIVE_MS
+
+    /**
+     * Sends one command and waits for the mod's answer. Returns null on success, otherwise a reason.
+     * One at a time: there is a single command file, and a second command would replace an unread first one.
+     */
+    suspend fun send(name: String, arg: String): String? = sending.withLock { sendNow(name, arg) }
+
+    private suspend fun sendNow(name: String, arg: String): String? {
         val seq = synchronized(this) {
             lastSeq = maxOf(lastSeq + 1, System.currentTimeMillis())
             val tmp = File(dir, "$COMMAND.tmp")

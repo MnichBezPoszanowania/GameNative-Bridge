@@ -152,26 +152,41 @@ object CompanionInput {
         CompanionEvents.companionInput(pkg, id, macro.optString("label"), steps.size)
         r(id, "started")
         currentPkg = pkg
-        current = scope.launch {
-            val overlay = GamepadState()
-            var status = "done"
-            var error: String? = null
-            try {
-                for (s in steps) {
-                    if (WinHandler.getActiveInstance() !== handler) { status = "failed"; error = "game ended"; break }
-                    s.apply(overlay)
-                    handler.setCompanionOverlay(copy(overlay))
-                    if (s.waitMs > 0) delay(s.waitMs)
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                status = "cancelled"
-            } catch (e: Exception) {
-                status = "failed"; error = e.message
-            } finally {
-                runCatching { handler.setCompanionOverlay(null) }
-                Timber.tag("companion").i("Companion input $pkg id=$id -> $status")
-                r(id, status, error)
+        current = play(steps, current, { WinHandler.getActiveInstance() === handler }, handler::setCompanionOverlay) { status, error ->
+            Timber.tag("companion").i("Companion input $pkg id=$id -> $status")
+            r(id, status, error)
+        }
+    }
+
+    /**
+     * Presses [steps] one after another. A cancelled [previous] macro still has to release its buttons; starting
+     * before it has would let that release take this macro's first press with it.
+     */
+    internal fun play(
+        steps: List<Step>,
+        previous: Job?,
+        gameRuns: () -> Boolean,
+        setOverlay: (GamepadState?) -> Unit,
+        finished: (status: String, error: String?) -> Unit,
+    ): Job = scope.launch {
+        val overlay = GamepadState()
+        var status = "done"
+        var error: String? = null
+        try {
+            previous?.join()
+            for (s in steps) {
+                if (!gameRuns()) { status = "failed"; error = "game ended"; break }
+                s.apply(overlay)
+                setOverlay(copy(overlay))
+                if (s.waitMs > 0) delay(s.waitMs)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            status = "cancelled"
+        } catch (e: Exception) {
+            status = "failed"; error = e.message
+        } finally {
+            runCatching { setOverlay(null) }
+            finished(status, error)
         }
     }
 
@@ -181,7 +196,7 @@ object CompanionInput {
 
     // ------------------------------------------------------------------ macro format
 
-    private class Step(val apply: (GamepadState) -> Unit, val waitMs: Long)
+    internal class Step(val apply: (GamepadState) -> Unit, val waitMs: Long)
 
     private val buttons = mapOf(
         "A" to ExternalController.IDX_BUTTON_A, "B" to ExternalController.IDX_BUTTON_B,
@@ -210,13 +225,16 @@ object CompanionInput {
         return listOf(v.toString())
     }
 
-    private fun parse(macro: JSONObject): List<Step> {
+    internal fun parse(macro: JSONObject): List<Step> {
         val arr = macro.getJSONArray("steps")
         val out = mutableListOf<Step>()
         var total = 0L
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            fun ms(key: String, def: Long) = maxOf(MIN_STEP_MS, o.optLong(key, def))
+            // bounded on both sides: a negative or huge time must not trick the length check below
+            fun time(key: String) = o.optLong(key, 0).coerceIn(0, MAX_DURATION_MS + 1)
+            fun ms(key: String, def: Long) = o.optLong(key, def).coerceIn(MIN_STEP_MS, MAX_DURATION_MS + 1)
+            fun axis(key: String) = o.optDouble(key, 0.0).takeIf { it.isFinite() }?.toFloat()?.coerceIn(-1f, 1f) ?: 0f
             when {
                 o.has("tap") -> {
                     val b = names(o, "tap"); b.forEach { set(GamepadState(), it, true) } // validate
@@ -227,18 +245,18 @@ object CompanionInput {
                 }
                 o.has("down") -> {
                     val b = names(o, "down"); b.forEach { set(GamepadState(), it, true) }
-                    val w = o.optLong("ms", 0); out += Step({ s -> b.forEach { set(s, it, true) } }, w); total += w
+                    val w = time("ms"); out += Step({ s -> b.forEach { set(s, it, true) } }, w); total += w
                 }
                 o.has("up") -> {
                     val b = names(o, "up"); b.forEach { set(GamepadState(), it, false) }
-                    val w = o.optLong("ms", 0); out += Step({ s -> b.forEach { set(s, it, false) } }, w); total += w
+                    val w = time("ms"); out += Step({ s -> b.forEach { set(s, it, false) } }, w); total += w
                 }
                 o.has("wait") -> { val w = ms("wait", 100); out += Step({}, w); total += w }
                 o.has("stick") -> {
                     val right = o.getString("stick").uppercase().startsWith("R")
-                    val x = o.optDouble("x", 0.0).toFloat().coerceIn(-1f, 1f)
-                    val y = o.optDouble("y", 0.0).toFloat().coerceIn(-1f, 1f)
-                    val w = o.optLong("ms", 0)
+                    val x = axis("x")
+                    val y = axis("y")
+                    val w = time("ms")
                     out += Step({ s -> if (right) { s.thumbRX = x; s.thumbRY = y } else { s.thumbLX = x; s.thumbLY = y } }, w)
                     total += w
                 }
@@ -297,6 +315,7 @@ object CompanionInput {
             .addAction(0, "Allow", action(true))
             .addAction(0, "Deny", action(false))
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true) // asked again with every request until the user answers
             .build()
         runCatching { nm.notify(pkg.hashCode(), n) }
         main.post { SnackbarManager.show("$name wants to send input: see notifications") }

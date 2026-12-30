@@ -192,7 +192,7 @@ android {
             initWith(getByName("debug"))
             applicationIdSuffix = ".bridge"
             // Release number of this fork on top of the upstream version; the GitHub tag matches it.
-            versionNameSuffix = ".4"
+            versionNameSuffix = ".5"
             buildConfigField("boolean", "MEMBERSHIP_PITCH", "false")
             matchingFallbacks += listOf("debug")
         }
