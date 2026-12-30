@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
 import app.gamenative.enums.PathType
+import app.gamenative.powercontrol.metrics.FrameTimeRing
 import app.gamenative.powercontrol.metrics.SystemMetricsSources
 import app.gamenative.service.SteamAutoCloud
 import app.gamenative.service.SteamService
@@ -53,6 +54,7 @@ object CompanionEvents {
     private const val MAX_EVENTS = 500
     private const val POLL_MS = 2_000L
     private const val PERF_EVERY_TICKS = 5 // 10 s
+    private const val NO_FRAME_NS = 2_000_000_000L
 
     private val bootId: String = UUID.randomUUID().toString()
     private var appContext: Context? = null
@@ -361,7 +363,10 @@ object CompanionEvents {
 
     private fun samplePerf(s: Session) {
         val ctx = appContext ?: return
-        val fps = fpsProvider?.invoke()?.takeIf { it > 0f }
+        // The counter behind fpsProvider moves only when a frame arrives, so a hung game would keep its last value.
+        val stopped = FrameTimeRing.isRecording() &&
+            FrameTimeRing.copySince(System.nanoTime() - NO_FRAME_NS, LongArray(FrameTimeRing.capacity())) == 0
+        val fps = if (stopped) 0f else fpsProvider?.invoke()?.takeIf { it > 0f }
         val cpu = runCatching { SystemMetricsSources.readTemperatureC(SystemMetricsSources.cpuTempPaths()) }.getOrNull()
         val gpu = runCatching { SystemMetricsSources.readTemperatureC(SystemMetricsSources.gpuTempPaths()) }.getOrNull()
         val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

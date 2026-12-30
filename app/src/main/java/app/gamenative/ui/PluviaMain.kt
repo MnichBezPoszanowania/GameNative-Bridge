@@ -697,7 +697,9 @@ fun PluviaMain(
 
     // shared handler for deferred intent launches (Steam login, GOG/Epic/Amazon service startup)
     val processPendingLaunch: (String) -> Unit = { reason ->
-        MainActivity.consumePendingLaunchRequest()?.let { launchRequest ->
+        // a closing game runs the request itself once it is gone
+        val request = if (MainActivity.isGameExitInProgress) null else MainActivity.consumePendingLaunchRequest()
+        request?.let { launchRequest ->
             Timber.tag("IntentLaunch")
                 .i("Processing pending launch for ${launchRequest.appId} ($reason)")
             resolveIntentLaunch(launchRequest.appId, reason == PENDING_AFTER_SIGN_IN) { finalAppId ->
@@ -722,6 +724,7 @@ fun PluviaMain(
         viewModel.uiEvent.collect { event ->
             when (event) {
                 MainViewModel.MainUiEvent.LaunchApp -> {
+                    (context as? MainActivity)?.let(MainActivity::setGameHost)
                     // bootToContainer (Open Container) forces wine routing for html5.
                     if (!state.bootToContainer &&
                         withContext(Dispatchers.IO) {
@@ -737,8 +740,10 @@ fun PluviaMain(
                 is MainViewModel.MainUiEvent.ExternalGameLaunch -> {
                     Timber.i("[PluviaMain]: Received ExternalGameLaunch UI event for app ${event.appId}")
 
-                    // defer if service isn't ready yet
-                    if (needsDeferLaunch(context, event.appId)) {
+                    // defer if service isn't ready yet, or until the previous game has closed: its exit ends by
+                    // leaving the game screen, which would take this launch with it
+                    val waitsForExit = MainActivity.isGameExitInProgress
+                    if (waitsForExit || needsDeferLaunch(context, event.appId)) {
                         // preserve any container config override already applied by handleLaunchIntent
                         MainActivity.setPendingLaunchRequest(
                             IntentLaunchManager.LaunchRequest(
@@ -747,6 +752,10 @@ fun PluviaMain(
                                 execArgs = event.execArgs,
                             )
                         )
+                        if (waitsForExit) {
+                            Timber.i("[IntentLaunch]: ${event.appId} waits for the previous game to close")
+                            return@collect
+                        }
                         pendingLaunchGeneration++
                         shownPendingLaunchSnackbar = showDeferredLaunchSnackbar(context, event.appId)
                         return@collect
@@ -2437,8 +2446,21 @@ fun PluviaMain(
                                 val currentRoute = navController.currentBackStackEntry
                                     ?.destination
                                     ?.route
+                                val next = MainActivity.peekPendingLaunchRequest()
+                                    .takeIf { MainActivity.isGameExitInProgress && (context as? android.app.Activity)?.isFinishing != true }
+                                MainActivity.isGameExitInProgress = false
 
-                                if (currentRoute == PluviaScreen.XServer.route) {
+                                if (next != null) {
+                                    // another start arrived while this game was closing: stay and run it
+                                    if (currentRoute == PluviaScreen.XServer.route) navController.popBackStack()
+                                    MainActivity.wasLaunchedViaExternalIntent = false
+                                    if (needsDeferLaunch(context, next.appId)) {
+                                        pendingLaunchGeneration++
+                                        shownPendingLaunchSnackbar = showDeferredLaunchSnackbar(context, next.appId)
+                                    } else {
+                                        processPendingLaunch("previous game closed")
+                                    }
+                                } else if (currentRoute == PluviaScreen.XServer.route) {
                                     if (MainActivity.wasLaunchedViaExternalIntent) {
                                         Timber.d("[IntentLaunch]: Finishing activity to return to external launcher")
                                         MainActivity.wasLaunchedViaExternalIntent = false

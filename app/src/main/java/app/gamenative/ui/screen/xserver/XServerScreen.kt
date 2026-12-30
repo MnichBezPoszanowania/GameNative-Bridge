@@ -625,6 +625,7 @@ fun XServerScreen(
 
     LaunchedEffect(appId) {
         isExiting.set(false)
+        MainActivity.isGameExitInProgress = false
         runCatching { windowActivity.start(context) }
         withContext(Dispatchers.IO) {
             runCatching { AppExitRecorder.markSessionStart(context, ContainerUtils.resolveGameName(appId)) }
@@ -5789,6 +5790,7 @@ private fun exit(
         return
     }
     launchCancelled.set(true)
+    MainActivity.isGameExitInProgress = true
 
     // Before container_config is read so the id rides into game_sessions and the rating payload.
     GameSessionId.active()?.let { uuid ->

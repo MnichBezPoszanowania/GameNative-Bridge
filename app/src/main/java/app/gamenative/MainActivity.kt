@@ -76,6 +76,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
 import java.util.EnumSet
 import kotlin.math.abs
 import okio.Path.Companion.toOkioPath
@@ -141,6 +142,22 @@ class MainActivity : ComponentActivity() {
 
         @Volatile
         var wasLaunchedViaExternalIntent: Boolean = false
+
+        /** A game is closing: from the start of its exit until the game screen is left (cloud upload included). */
+        @Volatile
+        var isGameExitInProgress: Boolean = false
+
+        /** The activity showing the running game; null before the first launch. */
+        @Volatile
+        private var gameHost: WeakReference<MainActivity>? = null
+
+        fun setGameHost(activity: MainActivity) {
+            gameHost = WeakReference(activity)
+        }
+
+        /** The most recently created activity; an older one can still be on its way to onDestroy. */
+        @Volatile
+        private var newest: WeakReference<MainActivity>? = null
     }
 
     private val onSetSystemUi: (AndroidEvent.SetSystemUIVisibility) -> Unit = {
@@ -238,6 +255,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        newest = WeakReference(this)
+        // an exit whose activity went away can't clear this itself
+        isGameExitInProgress = false
 
         app.gamenative.launch.installLaunchReadiness(applicationContext, lifecycleScope)
 
@@ -501,7 +521,11 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         // emit before super so Compose DisposableEffects (which unregister
         // listeners during super.onDestroy's lifecycle transition) still fire
-        if (!isChangingConfigurations) {
+        // A finished activity can be destroyed seconds later, when its successor already runs a game:
+        // the cleanup below must not take that game down.
+        val host = gameHost?.get()
+        val ownsGame = host == null || host === this
+        if (!isChangingConfigurations && ownsGame) {
             PluviaApp.events.emit(AndroidEvent.ActivityDestroyed)
 
             // if exit() didn't run (listener already unregistered, race, etc.)
@@ -513,6 +537,7 @@ class MainActivity : ComponentActivity() {
         }
 
         super.onDestroy()
+        val replaced = newest?.get().let { it != null && it !== this }
 
         controllerInputManager?.unregisterInputDeviceListener(controllerDeviceListener)
         controllerInputManager = null
@@ -530,6 +555,9 @@ class MainActivity : ComponentActivity() {
             SteamService.isLoggedIn,
             isChangingConfigurations,
         )
+
+        // the successor uses the same services, possibly in the middle of a login
+        if (replaced) return
 
         if (SteamService.isConnected && !SteamService.isLoggedIn && !isChangingConfigurations && !SteamService.keepAlive &&
             !PendingSaveUploads.has(GameSource.STEAM)
