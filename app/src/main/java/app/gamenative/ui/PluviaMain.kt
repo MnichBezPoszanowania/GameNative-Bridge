@@ -148,6 +148,7 @@ import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.ui.util.UiSoundCues
 import app.gamenative.ui.util.UiSoundLifecycle
 import app.gamenative.utils.BestConfigService
+import app.gamenative.utils.ComponentFallback
 import app.gamenative.utils.ContainerUtils
 import app.gamenative.utils.DebugReportUtils
 import app.gamenative.utils.DebugRunParamsHolder
@@ -2933,6 +2934,7 @@ fun preLaunchApp(
         // download any manifest components (wine/proton, dxvk, etc.) the container's config
         // references but that aren't installed yet — all sources, including custom games
         try {
+            ComponentFallback.repair(context, container)?.let { SnackbarManager.show(it) }
             val configJson = Json.parseToJsonElement(container.containerJson).jsonObject
             val missingRequests = BestConfigService.resolveMissingManifestInstallRequests(
                 context, configJson, "exact_gpu_match",
@@ -2950,6 +2952,26 @@ fun preLaunchApp(
         } catch (e: Exception) {
             Timber.e(e, "Failed to install manifest components")
             setLoadingDialogVisible(false)
+            return@launch
+        }
+
+        // Without its Proton the game would only show a black screen and close.
+        ComponentFallback.protonMissing(context, container)?.let { proton ->
+            Timber.tag("preLaunchApp").e("Cannot launch $appId: $proton is not installed")
+            if (useTemporaryOverride) {
+                IntentLaunchManager.restoreOriginalConfiguration(context, appId)
+                IntentLaunchManager.clearTemporaryOverride(appId)
+            }
+            setLoadingDialogVisible(false)
+            setMessageDialogState(
+                MessageDialogState(
+                    visible = true,
+                    type = DialogType.SYNC_FAIL,
+                    title = context.getString(R.string.install_failed_title),
+                    message = context.getString(R.string.proton_missing_message, proton),
+                    dismissBtnText = context.getString(R.string.ok),
+                ),
+            )
             return@launch
         }
 

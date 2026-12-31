@@ -2018,6 +2018,8 @@
     <string name="install_failed_title">Instalacja nie powiodła się</string>
     <string name="container_create_failed_title">Nie udało się utworzyć kontenera gry</string>
     <string name="container_create_failed_message">GameNative nie mógł utworzyć folderu, w którym działa ta gra. Zwykle oznacza to, że na urządzeniu skończyło się miejsce.\n\n%1$s</string>
+    <string name="component_replaced">%1$s nie jest już dostępny, używam %2$s</string>
+    <string name="proton_missing_message">Nie udało się pobrać %1$s, a bez niego gra nie ruszy. Sprawdź internet i spróbuj ponownie albo wybierz inną wersję Wine w ustawieniach gry.</string>
     <string name="install_failed_message">Nie udało się zainstalować plików systemowych. Spróbuj ponownie. Jeśli problem będzie się powtarzał, spróbuj innej sieci lub użyj VPN.</string>
     <string name="settings_interface_swap_face_buttons_title">Zamień przyciski akcji</string>
     <string name="settings_interface_swap_face_buttons_subtitle">Zamień ikony przycisków A↔B i X↔Y</string>

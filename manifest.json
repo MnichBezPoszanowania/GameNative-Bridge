@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-19",
+  "updatedAt": "2026-12-22",
   "items": {
     "driver": [
       {
@@ -10,10 +10,17 @@
         "variant": "bionic"
       },
       {
-        "id": "Turnip v27.0.0-GN1",
-        "name": "Turnip_v27.0.0-GN1",
-        "url": "https://github.com/GameNative/mesa-turnip/releases/download/v27.0.0-gn1/Turnip_v27.0.0-GN1.zip",
+        "id": "Turnip v27.0.0-GN2",
+        "name": "Turnip_v27.0.0-GN2",
+        "url": "https://github.com/GameNative/mesa-turnip/releases/download/v27.0.0-gn2/Turnip_v27.0.0-GN2.zip",
         "variant": "bionic"
+      },
+      {
+        "id": "RADV Xclipse (Mesa 27.0.0-devel-1fb017b)",
+        "name": "radv-xclipse-27.0.0-devel-1fb017b",
+        "url": "https://downloads.gamenative.app/drivers/radv-xclipse-27.0.0-devel-1fb017b.zip",
+        "variant": "bionic",
+        "gpu": "xclipse"
       },
       {
         "id": "Turnip Gen8 V41",
@@ -966,33 +973,9 @@
         "variant": "bionic"
       },
       {
-        "id": "proton-11.0-3-x86_64-1",
-        "name": "Proton 11.0-3 x86-64 (1)",
-        "url": "https://downloads.gamenative.app/proton-11.0-3-x86_64-1.wcp",
-        "variant": "bionic"
-      },
-      {
-        "id": "proton-11.0-3-arm64ec-1",
-        "name": "Proton 11.0-3 ARM64ec (1)",
-        "url": "https://downloads.gamenative.app/proton-11.0-3-arm64ec-1.wcp",
-        "variant": "bionic"
-      },
-      {
-        "id": "proton-11.0-3-x86_64-2",
-        "name": "Proton 11.0-3 x86-64 (2)",
-        "url": "https://downloads.gamenative.app/proton-11.0-3-x86_64-2.wcp",
-        "variant": "bionic"
-      },
-      {
         "id": "proton-11.0-3-arm64ec-2",
         "name": "Proton 11.0-3 ARM64ec (2)",
         "url": "https://downloads.gamenative.app/proton-11.0-3-arm64ec-2.wcp",
-        "variant": "bionic"
-      },
-      {
-        "id": "proton-11.0-3-x86_64-3",
-        "name": "Proton 11.0-3 x86-64 (3)",
-        "url": "https://downloads.gamenative.app/proton-11.0-3-x86_64-3.wcp",
         "variant": "bionic"
       },
       {
@@ -1002,15 +985,21 @@
         "variant": "bionic"
       },
       {
-        "id": "proton-11.0-3-arm64ec-4",
-        "name": "Proton 11.0-3 ARM64ec (4)",
-        "url": "https://downloads.gamenative.app/proton-11.0-3-arm64ec-4.wcp",
+        "id": "proton-11.0-3-x86_64-4",
+        "name": "Proton 11.0-3 x86-64 (4)",
+        "url": "https://downloads.gamenative.app/proton-11.0-3-x86_64-4.wcp",
         "variant": "bionic"
       },
       {
-        "id": "proton-11.0-3-arm64ec-5",
-        "name": "Proton 11.0-3 ARM64ec (5)",
-        "url": "https://downloads.gamenative.app/proton-11.0-3-arm64ec-5.wcp",
+        "id": "proton-11.0-3-arm64ec-11",
+        "name": "Proton 11.0-3 ARM64ec (11)",
+        "url": "https://downloads.gamenative.app/proton-11.0-3-arm64ec-11.wcp",
+        "variant": "bionic"
+      },
+      {
+        "id": "proton-11.0-3-arm64ec-12",
+        "name": "Proton 11.0-3 ARM64ec (12)",
+        "url": "https://downloads.gamenative.app/proton-11.0-3-arm64ec-12.wcp",
         "variant": "bionic"
       }
     ],
@@ -1079,6 +1068,18 @@
         "id": "2611-gn-13",
         "name": "FEX 2611-gn (13)",
         "url": "https://downloads.gamenative.app/FEXCore-2611-gn-13.wcp",
+        "variant": "bionic"
+      },
+      {
+        "id": "2611-gn-14",
+        "name": "FEX 2611-gn (14)",
+        "url": "https://downloads.gamenative.app/FEXCore-2611-gn-14.wcp",
+        "variant": "bionic"
+      },
+      {
+        "id": "2611-gn-15",
+        "name": "FEX 2611-gn (15)",
+        "url": "https://downloads.gamenative.app/FEXCore-2611-gn-15.wcp",
         "variant": "bionic"
       }
     ],
