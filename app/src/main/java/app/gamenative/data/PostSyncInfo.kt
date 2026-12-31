@@ -18,6 +18,8 @@ data class PostSyncInfo(
     val hashCacheMisses: Int = 0,
     val bytesUploaded: Long = 0L,
     val bytesDownloaded: Long = 0L,
+    /** Steam Cloud held no saves, so the local ones were sent; a failure then loses nothing and need not stop a launch. */
+    val cloudWasEmpty: Boolean = false,
     val microsecTotal: Long = 0L,
     val microsecInitCaches: Long = 0L,
     val microsecValidateState: Long = 0L,

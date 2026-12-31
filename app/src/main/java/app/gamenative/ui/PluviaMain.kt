@@ -3698,7 +3698,7 @@ fun preLaunchApp(
             runCatching { UbisoftCloudSavesManager.forgetSession(gameId) }
         }
 
-        val postSyncInfo = SteamService.beginLaunchApp(
+        val syncInfo = SteamService.beginLaunchApp(
             appId = gameId,
             prefixToPath = prefixToPath,
             ignorePendingOperations = ignorePendingOperations,
@@ -3710,7 +3710,15 @@ fun preLaunchApp(
                 setLoadingProgress(if (progress < 0) -1f else progress)
             },
         ).await()
-        app.gamenative.companion.CompanionEvents.cloudSync(gameId, "launch", postSyncInfo.syncResult.name)
+        app.gamenative.companion.CompanionEvents.cloudSync(gameId, "launch", syncInfo.syncResult.name)
+
+        // The saves are safe on this device and the cloud has none: play now, the exit sync tries again.
+        val postSyncInfo = if (syncInfo.cloudWasEmpty && syncInfo.syncResult == SyncResult.UpdateFail) {
+            SnackbarManager.show(context.getString(R.string.first_save_upload_failed))
+            syncInfo.copy(syncResult = SyncResult.Success)
+        } else {
+            syncInfo
+        }
 
         setLoadingDialogVisible(false)
 

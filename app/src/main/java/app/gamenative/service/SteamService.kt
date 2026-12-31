@@ -3573,16 +3573,24 @@ class SteamService : Service(), IChallengeUrlChanged {
             }
         }
 
-        suspend fun closeApp(context: Context, appId: Int, isOffline: Boolean, chromiumProfileSync: Boolean = false, prefixToPath: (String) -> String) = withContext(Dispatchers.IO) {
+        /** Uploads the saves after a game. The result is null when no sync took place. */
+        suspend fun closeApp(
+            context: Context,
+            appId: Int,
+            isOffline: Boolean,
+            chromiumProfileSync: Boolean = false,
+            prefixToPath: (String) -> String,
+        ): Deferred<SyncResult?> = withContext(Dispatchers.IO) {
             async {
+                var result: SyncResult? = null
                 if (isOffline || !isConnected) {
                     instance?.addPendingSyncApp(appId)
-                    return@async
+                    return@async null
                 }
 
                 if (!tryAcquireSync(appId)) {
                     Timber.w("Cannot close app when sync already in progress for appId=$appId")
-                    return@async
+                    return@async null
                 }
 
                 try {
@@ -3608,6 +3616,7 @@ class SteamService : Service(), IChallengeUrlChanged {
                                                 prefixToPath = prefixToPath,
                                                 chromiumProfileSync = chromiumProfileSync,
                                             ).await()
+                                            result = postSyncInfo?.syncResult
 
                                             steamCloud.signalAppExitSyncDone(
                                                 appId = appId,
@@ -3623,6 +3632,7 @@ class SteamService : Service(), IChallengeUrlChanged {
                         } catch (e: AsyncJobFailedException) {
                             if (attempt == maxAttempts) {
                                 Timber.e(e, "Close app sync failed after $maxAttempts attempts")
+                                if (result == null) result = SyncResult.UnknownFail
                             } else {
                                 Timber.w("Close app sync attempt $attempt failed (AsyncJobFailedException), retrying...")
                                 delay(1000L * attempt)
@@ -3633,6 +3643,7 @@ class SteamService : Service(), IChallengeUrlChanged {
                     releaseSync(appId)
                     instance?.removePendingSyncApp(appId)
                 }
+                result
             }
         }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import app.gamenative.NetworkMonitor
 import app.gamenative.data.GameSource
 import app.gamenative.enums.PathType
+import app.gamenative.enums.SyncResult
 import app.gamenative.service.SteamService
 import app.gamenative.service.epic.EpicCloudSavesManager
 import app.gamenative.service.epic.EpicService
@@ -49,6 +50,9 @@ object ExitCloudSync {
             else -> StoreGames.isStore(source) && StoreGames.isSignedIn(context, source)
         }
     }
+
+    /** Only these two mean that the cloud has what the game saved; a conflict or a skipped sync uploads nothing. */
+    internal fun savesAreInCloud(result: SyncResult?): Boolean = result == SyncResult.Success || result == SyncResult.UpToDate
 
     suspend fun run(context: Context, appId: String) {
         val gameSource = ContainerUtils.extractGameSourceFromContainerId(appId)
@@ -127,10 +131,13 @@ object ExitCloudSync {
                 // leveldb churns files on compaction; propagate deletes so cloud doesn't keep stale
                 // .ldb/MANIFEST-* that break desktop. wine keeps the accretive default.
                 val isHtml5 = container.runtime == com.winlator.container.Container.RUNTIME_WEBVIEW
-                SteamService.closeApp(context, gameId, isOffline = false, chromiumProfileSync = isHtml5) { prefix ->
+                val result = SteamService.closeApp(context, gameId, isOffline = false, chromiumProfileSync = isHtml5) { prefix ->
                     PathType.from(prefix).toAbsPath(container, gameId, SteamService.userSteamId!!.accountID)
                 }.await()
-                app.gamenative.companion.CompanionEvents.cloudSync(gameId, "exit", "Done")
+                if (!savesAreInCloud(result)) Timber.tag("Steam").w("[Cloud Saves] Saves of $gameId are not in Steam Cloud: $result")
+                app.gamenative.companion.CompanionEvents.cloudSync(
+                    gameId, "exit", if (savesAreInCloud(result)) "Done" else "Failed", detail = result?.name ?: "NotRun",
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {

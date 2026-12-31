@@ -88,7 +88,8 @@ comma-separated list of `<source>:<appId>`:
 * `stat_changed`: `name`, `type`, `value`, `previous`
 * `save_changed`: `files: [{file, mtime, size, created} | {file, deleted:true}]`
   (paths shortened to `C:/users/...` or the game folder)
-* `cloud_sync`: `phase` (`launch`/`exit`), `result` (SyncResult name, `Done`, `Failed`)
+* `cloud_sync`: `phase` (`launch`/`exit`), `result` (SyncResult name; on exit `Done` only when the saves
+  are in the cloud, else `Failed`), on exit also `detail` (SyncResult name or `NotRun`)
 * `mod_state`: the data of the game's companion mod (below); empty when the mod stopped answering
 * `perf`: `fps`, `cpuTempC`, `gpuTempC`, `batteryTempC`, `batteryPct` (each optional)
 

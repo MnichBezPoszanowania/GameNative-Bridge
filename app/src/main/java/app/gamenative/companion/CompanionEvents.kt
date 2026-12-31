@@ -192,10 +192,10 @@ object CompanionEvents {
         emit("achievement_unlocked", s, a, appIdOverride = appId)
     }
 
-    fun cloudSync(appId: Int, phase: String, result: String) {
+    fun cloudSync(appId: Int, phase: String, result: String, detail: String? = null) {
         if (!enabled) return
         val s = sessionFor(appId)
-        val d = JSONObject().put("phase", phase).put("result", result)
+        val d = JSONObject().put("phase", phase).put("result", result).putOpt("detail", detail)
         if (s != null) synchronized(lock) { s.lastSync = d }
         emit("cloud_sync", s, d, appIdOverride = appId)
     }
